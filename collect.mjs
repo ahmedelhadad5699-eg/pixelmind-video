@@ -105,7 +105,7 @@ function catsFor(topic) {
   return [topic, topic.charAt(0).toUpperCase() + topic.slice(1)];
 }
 
-async function searchCategory(cat, limit) {
+async function searchCategory(cat, limit, topic) {
   const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2' +
     '&list=categorymembers&cmtype=file&cmlimit=' + Math.min(50, limit) +
     '&cmtitle=' + encodeURIComponent('Category:' + cat);
@@ -132,7 +132,7 @@ async function searchCategory(cat, limit) {
       license: (md.LicenseShortName && md.LicenseShortName.value) || '',
       author: ((md.Artist && md.Artist.value) || '').replace(/<[^>]+>/g, '').trim().slice(0, 120),
       source: 'commons-category',
-      topic
+      topic: topic
     };
   }).filter((x) => x.url && OK_LICENSE.test(x.license || '') && x.width >= MIN_W);
 }
@@ -174,7 +174,7 @@ async function run() {
     if (!found.length) {
       from = 'categories';
       for (const cat of catsFor(topic)) {
-        found = await searchCategory(cat, PER_TOPIC * 3);
+        found = await searchCategory(cat, PER_TOPIC * 3, topic);
         if (found.length) break;
       }
     }
