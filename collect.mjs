@@ -22,8 +22,12 @@ const arg = (name, def) => {
 const TOPICS = arg('topics', 'Cairo street').split(',').map((s) => s.trim()).filter(Boolean);
 const PER_TOPIC = Number(arg('count', '8'));
 const MIN_W = Number(arg('min', '640'));
+const MINUTES = Number(arg('minutes', '10'));          // ميزانية المشاهدة اليومية بالفيديو
+const BUDGET_S = Math.max(0, Math.round(MINUTES * 60));
+const FRAMES_PER_S = 1;                                 // إطار كل ثانية
 const OUT = path.resolve(arg('out', 'corpus'));
 const INDEX = path.join(OUT, 'index.json');
+const FRAMES_INDEX = path.join(OUT, 'frames.json');
 const UA = 'PixelMindCorpus/1.0 (https://github.com/ahmedelhadad5699-eg/pixelmind-video; ahmedelhadad5699-eg@users.noreply.github.com)';
 const OK_LICENSE = /(cc0|public domain|pd-|cc[ -]?by([ -]?sa)?[ -]?[1-4]\.\d)/i;
 
@@ -137,6 +141,70 @@ async function searchCategory(cat, limit, topic) {
   }).filter((x) => x.url && OK_LICENSE.test(x.license || '') && x.width >= MIN_W);
 }
 
+/* فيديوهات من كومنز (نفس الأسلوب: بحث، وبعده تصنيفات) */
+async function searchVideos(topic, limit) {
+  const url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2' +
+    '&generator=search&gsrnamespace=6&gsrlimit=' + limit +
+    '&gsrsearch=' + encodeURIComponent('filetype:video ' + topic) +
+    '&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=640';
+  const j = await getJSON(url, 2);
+  const pages = (j && j.query && j.query.pages) || [];
+  return pages.map((p) => {
+    const ii = (p.imageinfo && p.imageinfo[0]) || {};
+    const md = ii.extmetadata || {};
+    return {
+      id: 'commonsv-' + p.pageid,
+      title: String(p.title || '').replace(/^File:/, ''),
+      page: 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(p.title || ''),
+      url: ii.url,
+      width: ii.width || 0,
+      license: (md.LicenseShortName && md.LicenseShortName.value) || '',
+      author: ((md.Artist && md.Artist.value) || '').replace(/<[^>]+>/g, '').trim().slice(0, 120),
+      topic
+    };
+  }).filter((x) => x.url && OK_LICENSE.test(x.license || '') && (x.width || 0) >= 320);
+}
+
+function probeSeconds(file) {
+  try {
+    const out = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]).toString().trim();
+    return Math.max(0, parseFloat(out) || 0);
+  } catch (e) { return 0; }
+}
+
+/* إطارات من الفيديو: كل ثانية إطار، بنفس تحليل الصور */
+function sampleFrames(file, seconds, t0) {
+  const frames = [];
+  const n = Math.max(1, Math.min(300, Math.round(seconds * FRAMES_PER_S)));
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i;
+    const grid = Array.from(ffmpegRawAt(file, t, 8, 8));
+    const big = ffmpegRawAt(file, t, 64, 64);
+    let lum = 0, sat = 0, grad = 0, prev = 0, k = 0;
+    for (let q = 0; q < big.length; q += 3) {
+      const r = big[q], g = big[q + 1], b = big[q + 2];
+      const l = 0.299 * r + 0.587 * g + 0.114 * b;
+      lum += l;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      sat += mx ? (mx - mn) / mx : 0;
+      if (k % 64 !== 0) grad += Math.abs(l - prev);
+      prev = l; k++;
+    }
+    frames.push({
+      t,
+      grid: grid.map((v) => Math.round((v / 255) * 1000) / 1000),
+      luma: Math.round(lum / k),
+      saturation: Math.round((sat / k) * 100) / 100,
+      sharpness: Math.round((grad / k) * 10) / 10
+    });
+  }
+  return frames;
+}
+
+function ffmpegRawAt(file, t, w, h) {
+  return execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', file, '-frames:v', '1', '-vf', 'scale=' + w + ':' + h, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 16 * 1024 * 1024 });
+}
+
 function ffmpegRaw(file, w, h) {
   return execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'scale=' + w + ':' + h, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 64 * 1024 * 1024 });
 }
@@ -200,6 +268,50 @@ async function run() {
         console.log('  + ' + it.title.slice(0, 60) + ' [' + it.license + ']');
       } catch (e) { skipped++; }
     }
+  }
+  /* المشاهدة: ميزانية دقائق فيديو يوميًا، تتوزّع على المواضيع */
+  const t0 = Date.now();
+  let framesIdx = { updatedAt: null, watchedSeconds: 0, videos: [], frames: 0 };
+  try { framesIdx = { ...framesIdx, ...JSON.parse(fs.readFileSync(FRAMES_INDEX, 'utf8')) }; } catch (e) {}
+  const seenVideos = new Set((framesIdx.videos || []).map((v) => v.id));
+  if (BUDGET_S > 0) {
+    const per = Math.max(5, Math.floor(BUDGET_S / Math.max(1, TOPICS.length)));
+    let watched = 0;
+    const vdir = path.join(OUT, 'video-frames');
+    fs.mkdirSync(vdir, { recursive: true });
+    for (const topic of TOPICS) {
+      if (watched >= BUDGET_S) break;
+      let vids = [];
+      try { vids = await searchVideos(topic, 3); } catch (e) {}
+      for (const v of vids) {
+        if (watched >= BUDGET_S) break;
+        if (seenVideos.has(v.id)) continue;
+        const want = Math.min(per, BUDGET_S - watched);
+        const tmp = path.join(vdir, v.id + '.video');
+        try {
+          const r = await fetch(v.url, { headers: { 'user-agent': UA } });
+          if (!r.ok) continue;
+          const buf = Buffer.from(await r.arrayBuffer());
+          if (buf.length > 80 * 1024 * 1024) { console.log('  ~ كبير أوي: ' + v.title.slice(0, 40)); continue; }
+          fs.writeFileSync(tmp, buf);
+          const dur = probeSeconds(tmp);
+          const take = Math.min(want, dur || want);
+          if (take < 1) { fs.unlinkSync(tmp); continue; }
+          const frames = sampleFrames(tmp, take, 0);
+          framesIdx.videos.push({ id: v.id, title: v.title, page: v.page, license: v.license, author: v.author, topic, seconds: Math.round(take), frames: frames.length });
+          framesIdx.frames = (framesIdx.frames || 0) + frames.length;
+          framesIdx.sample = (framesIdx.sample || []).concat(frames.slice(0, 3).map((f) => ({ t: f.t, luma: f.luma, sharpness: f.sharpness }))).slice(-12);
+          watched += take;
+          fs.unlinkSync(tmp);
+          console.log('  ▶ ' + v.title.slice(0, 45) + ' · ' + Math.round(take) + ' ث · ' + frames.length + ' إطار');
+        } catch (e) { try { fs.unlinkSync(tmp); } catch (e2) {} }
+      }
+    }
+    framesIdx.watchedSeconds = Math.round((framesIdx.watchedSeconds || 0) + watched);
+    framesIdx.lastRunSeconds = Math.round((Date.now() - t0) / 1000);
+    framesIdx.updatedAt = new Date().toISOString();
+    fs.writeFileSync(FRAMES_INDEX, JSON.stringify(framesIdx, null, 1));
+    console.log('شاهد: ' + Math.round(watched) + ' ثانية فيديو · ' + (framesIdx.frames || 0) + ' إطار في المكتبة · التشغيل أخد ' + framesIdx.lastRunSeconds + ' ثانية');
   }
   writeIndex(idx);
   console.log('\nخلص: ' + added + ' جديدة · ' + skipped + ' اتشالت (مكرر/وحش) · المكتبة فيها ' + idx.items.length + ' صورة');
