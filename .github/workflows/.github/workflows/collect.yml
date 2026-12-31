@@ -1,0 +1,30 @@
+name: corpus
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  push:
+    paths-ignore: ['corpus/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: جمع الدفعة الجديدة
+        run: node collect.mjs --topics "Cairo street,street market,portrait,coffee shop,cat,kitchen" --count 8
+      - name: حفظ المكتبة في المستودع
+        run: |
+          git config user.name "pixelmind-corpus"
+          git config user.email "actions@users.noreply.github.com"
+          git add corpus
+          if git diff --cached --quiet; then echo "مفيش جديد"; else
+            git commit -m "corpus: دفعة $(date -u +%Y-%m-%d)"
+            git push
+          fi
