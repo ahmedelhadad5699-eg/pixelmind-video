@@ -1,0 +1,130 @@
+{
+ "updatedAt": "2026-12-31T04:51:59.755Z",
+ "watchedSeconds": 158,
+ "videos": [
+  {
+   "id": "commonsv-149578133",
+   "title": "Open street maps zooming to Cairo, Egypt.webm",
+   "page": "https://commons.wikimedia.org/wiki/File%3AOpen%20street%20maps%20zooming%20to%20Cairo%2C%20Egypt.webm",
+   "license": "CC BY-SA 4.0",
+   "author": "OSM Zoom Tool",
+   "topic": "Cairo street",
+   "seconds": 4,
+   "frames": 4
+  },
+  {
+   "id": "commonsv-83500023",
+   "title": "Tbilisi (1).ogv",
+   "page": "https://commons.wikimedia.org/wiki/File%3ATbilisi%20(1).ogv",
+   "license": "CC BY-SA 4.0",
+   "author": "Mostafameraji",
+   "topic": "portrait",
+   "seconds": 16,
+   "frames": 16
+  },
+  {
+   "id": "commonsv-128239841",
+   "title": "Harriet Schwarzrock Installation Time-lapse at Australian Love Stories exhibition National Portrait Gallery Canberra Australia.webm",
+   "page": "https://commons.wikimedia.org/wiki/File%3AHarriet%20Schwarzrock%20Installation%20Time-lapse%20at%20Australian%20Love%20Stories%20exhibition%20National%20Portrait%20Gallery%20Canberra%20Australia.webm",
+   "license": "CC BY 3.0",
+   "author": "National Portrait Gallery",
+   "topic": "portrait",
+   "seconds": 36,
+   "frames": 36
+  },
+  {
+   "id": "commonsv-128240080",
+   "title": "Australian Love Stories Exhibition Preview National Portrait Gallery Canberra Australia.webm",
+   "page": "https://commons.wikimedia.org/wiki/File%3AAustralian%20Love%20Stories%20Exhibition%20Preview%20National%20Portrait%20Gallery%20Canberra%20Australia.webm",
+   "license": "CC BY 3.0",
+   "author": "National Portrait Gallery",
+   "topic": "portrait",
+   "seconds": 36,
+   "frames": 36
+  },
+  {
+   "id": "commonsv-113914926",
+   "title": "Kitchen in the hotel.webm",
+   "page": "https://commons.wikimedia.org/wiki/File%3AKitchen%20in%20the%20hotel.webm",
+   "license": "CC BY-SA 4.0",
+   "author": "Виктор Пинчук",
+   "topic": "kitchen",
+   "seconds": 24,
+   "frames": 24
+  },
+  {
+   "id": "commonsv-199362970",
+   "title": "Traditional Ladakhi kitchen interior at Central Asian Museum, Leh.webm",
+   "page": "https://commons.wikimedia.org/wiki/File%3ATraditional%20Ladakhi%20kitchen%20interior%20at%20Central%20Asian%20Museum%2C%20Leh.webm",
+   "license": "CC BY-SA 4.0",
+   "author": "Rajani Gairshail",
+   "topic": "kitchen",
+   "seconds": 43,
+   "frames": 43
+  }
+ ],
+ "frames": 159,
+ "sample": [
+  {
+   "t": 0,
+   "luma": 0,
+   "sharpness": 0
+  },
+  {
+   "t": 1,
+   "luma": 230,
+   "sharpness": 0.4
+  },
+  {
+   "t": 2,
+   "luma": 146,
+   "sharpness": 15.2
+  },
+  {
+   "t": 0,
+   "luma": 93,
+   "sharpness": 8.9
+  },
+  {
+   "t": 1,
+   "luma": 79,
+   "sharpness": 8
+  },
+  {
+   "t": 2,
+   "luma": 66,
+   "sharpness": 13.5
+  },
+  {
+   "t": 0,
+   "luma": 113,
+   "sharpness": 9.2
+  },
+  {
+   "t": 1,
+   "luma": 119,
+   "sharpness": 9.5
+  },
+  {
+   "t": 2,
+   "luma": 141,
+   "sharpness": 7.7
+  },
+  {
+   "t": 0,
+   "luma": 98,
+   "sharpness": 6.9
+  },
+  {
+   "t": 1,
+   "luma": 103,
+   "sharpness": 6.9
+  },
+  {
+   "t": 2,
+   "luma": 118,
+   "sharpness": 7.8
+  }
+ ],
+ "lastRunSeconds": 118
+}
