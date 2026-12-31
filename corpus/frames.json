@@ -1,6 +1,6 @@
 {
- "updatedAt": "2026-12-31T04:51:59.755Z",
- "watchedSeconds": 158,
+ "updatedAt": "2026-12-31T05:25:23.258Z",
+ "watchedSeconds": 331,
  "videos": [
   {
    "id": "commonsv-149578133",
@@ -61,9 +61,59 @@
    "topic": "kitchen",
    "seconds": 43,
    "frames": 43
+  },
+  {
+   "id": "commonsv-65392105",
+   "title": "College niet voor verkeersmaatregel om drugsoverlast te verminderen.webm",
+   "page": "https://commons.wikimedia.org/wiki/File%3ACollege%20niet%20voor%20verkeersmaatregel%20om%20drugsoverlast%20te%20verminderen.webm",
+   "license": "CC BY 3.0",
+   "author": "RN7",
+   "topic": "coffee shop",
+   "seconds": 65,
+   "frames": 65
+  },
+  {
+   "id": "commonsv-195840777",
+   "title": "Japanese Phrase of the Week - Season 2 - Coffee Shop (1014705).webm",
+   "page": "https://commons.wikimedia.org/wiki/File%3AJapanese%20Phrase%20of%20the%20Week%20-%20Season%202%20-%20Coffee%20Shop%20(1014705).webm",
+   "license": "Public domain",
+   "author": "U.S. Navy AFN-T by Master Sgt. Timothy Dischinat",
+   "topic": "coffee shop",
+   "seconds": 30,
+   "frames": 30
+  },
+  {
+   "id": "commonsv-29899160",
+   "title": "Common house cat coughing hairball.ogv",
+   "page": "https://commons.wikimedia.org/wiki/File%3ACommon%20house%20cat%20coughing%20hairball.ogv",
+   "license": "CC BY-SA 3.0",
+   "author": "Backyardsounds",
+   "topic": "cat",
+   "seconds": 4,
+   "frames": 4
+  },
+  {
+   "id": "commonsv-54669255",
+   "title": "Cat lapping water off ground in slow motion.gk.webm",
+   "page": "https://commons.wikimedia.org/wiki/File%3ACat%20lapping%20water%20off%20ground%20in%20slow%20motion.gk.webm",
+   "license": "CC BY-SA 4.0",
+   "author": "Grendelkhan",
+   "topic": "cat",
+   "seconds": 24,
+   "frames": 24
+  },
+  {
+   "id": "commonsv-55201338",
+   "title": "Cat eating peas.ogv",
+   "page": "https://commons.wikimedia.org/wiki/File%3ACat%20eating%20peas.ogv",
+   "license": "CC BY-SA 4.0",
+   "author": "Turbojet",
+   "topic": "cat",
+   "seconds": 50,
+   "frames": 50
   }
  ],
- "frames": 159,
+ "frames": 332,
  "sample": [
   {
    "t": 0,
@@ -72,59 +122,59 @@
   },
   {
    "t": 1,
-   "luma": 230,
-   "sharpness": 0.4
+   "luma": 138,
+   "sharpness": 5.5
   },
   {
    "t": 2,
-   "luma": 146,
-   "sharpness": 15.2
+   "luma": 196,
+   "sharpness": 15.1
   },
   {
    "t": 0,
-   "luma": 93,
-   "sharpness": 8.9
+   "luma": 85,
+   "sharpness": 9.6
   },
   {
    "t": 1,
-   "luma": 79,
-   "sharpness": 8
+   "luma": 84,
+   "sharpness": 10.2
   },
   {
    "t": 2,
-   "luma": 66,
-   "sharpness": 13.5
+   "luma": 83,
+   "sharpness": 10
   },
   {
    "t": 0,
-   "luma": 113,
-   "sharpness": 9.2
+   "luma": 147,
+   "sharpness": 10.4
   },
   {
    "t": 1,
-   "luma": 119,
-   "sharpness": 9.5
+   "luma": 161,
+   "sharpness": 10.3
   },
   {
    "t": 2,
-   "luma": 141,
-   "sharpness": 7.7
+   "luma": 173,
+   "sharpness": 10.3
   },
   {
    "t": 0,
-   "luma": 98,
-   "sharpness": 6.9
+   "luma": 115,
+   "sharpness": 21.3
   },
   {
    "t": 1,
-   "luma": 103,
-   "sharpness": 6.9
+   "luma": 114,
+   "sharpness": 21.5
   },
   {
    "t": 2,
-   "luma": 118,
-   "sharpness": 7.8
+   "luma": 114,
+   "sharpness": 21.9
   }
  ],
- "lastRunSeconds": 118
+ "lastRunSeconds": 65
 }
