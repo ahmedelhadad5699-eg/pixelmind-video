@@ -1476,3 +1476,222 @@ function downloadReport() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+
+/* ===== corpus + first training run (model.json) ===== */
+const CP = { index: null, model: null, topic: "all", shown: 24, pick: null };
+
+function cstat(v, l) { return '<div class="stat"><b>' + v + '</b><span>' + l + '</span></div>'; }
+
+async function loadCorpus() {
+  const sub = $("#corpusSub");
+  try {
+    const res = await Promise.all([
+      fetch("./corpus/index.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("./model.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    ]);
+    CP.index = res[0]; CP.model = res[1];
+  } catch (e) { CP.index = null; CP.model = null; }
+  if (!CP.index || !CP.index.items || !CP.index.items.length) {
+    sub.textContent = "الكوربس مش متاح دلوقتي — بيتجمّع كل يوم على جيت هب.";
+    return;
+  }
+  renderCorpus();
+}
+
+function renderCorpus() {
+  const items = CP.index.items || [];
+  const topics = Array.from(new Set(items.map((i) => i.topic))).sort();
+  const lic = {};
+  items.forEach((i) => { lic[i.license || "—"] = (lic[i.license || "—"] || 0) + 1; });
+  const updated = (CP.index.updatedAt || "").slice(0, 16).replace("T", " ");
+  $("#corpusSub").textContent = items.length + " صورة · " + topics.length + " موضوع · اتحدّث " + updated;
+
+  let stats = cstat(items.length, "صورة") + cstat(topics.length, "موضوع");
+  if (CP.model && CP.model.accuracy) {
+    stats += cstat(Math.round(CP.model.accuracy.cv5_mean * 100) + "%", "دقة الموديل (٥ طيّات)");
+    stats += cstat(Math.round(CP.model.accuracy.chance * 100) + "%", "المصادفة");
+  }
+  $("#corpusStats").innerHTML = stats;
+
+  $("#corpusTopics").innerHTML = ["all"].concat(topics).map((t) =>
+    '<button class="chip' + (CP.topic === t ? " on" : "") + '" data-t="' + escapeHtml(t) + '">' +
+    (t === "all" ? "الكل" : escapeHtml(t)) + "</button>").join("");
+  $$("#corpusTopics .chip").forEach((b) => b.addEventListener("click", () => {
+    CP.topic = b.dataset.t; CP.shown = 24; renderCorpus();
+  }));
+
+  const list = items.filter((i) => CP.topic === "all" || i.topic === CP.topic).slice(0, CP.shown);
+  $("#corpusGrid").innerHTML = list.map((it) =>
+    '<button data-id="' + escapeHtml(it.id) + '" title="' + escapeHtml(it.title) + '">' +
+    '<img loading="lazy" src="./corpus/' + escapeHtml(it.file || "") + '" alt="' + escapeHtml(it.title) + '"></button>').join("");
+  $$("#corpusGrid button").forEach((b) => b.addEventListener("click", () => pickCorpus(b.dataset.id)));
+  $("#corpusMore").style.display = (items.filter((i) => CP.topic === "all" || i.topic === CP.topic).length > CP.shown) ? "" : "none";
+  $("#corpusMore").onclick = () => { CP.shown += 24; renderCorpus(); };
+}
+
+function pickCorpus(id) {
+  const it = (CP.index.items || []).find((i) => i.id === id);
+  if (!it) return;
+  CP.pick = it;
+  $$("#corpusGrid button").forEach((b) => b.classList.toggle("on", b.dataset.id === id));
+  $("#corpusPick").innerHTML =
+    '<div class="scene"><div class="top"><span class="name">' + escapeHtml(it.title) + '</span>' +
+    '<span class="pill">' + escapeHtml(it.license || "—") + '</span></div>' +
+    '<div class="meta">' + escapeHtml(it.author || "—") + ' · ' + escapeHtml(it.topic) + '</div>' +
+    '<div class="row" style="margin-top:8px">' +
+    '<a class="small" style="text-decoration:none" href="' + escapeHtml(it.url) + '" target="_blank" rel="noopener">الصورة الأصلية</a>' +
+    '<a class="small" style="text-decoration:none" href="' + escapeHtml(it.page) + '" target="_blank" rel="noopener">صفحة الترخيص</a>' +
+    "</div></div>";
+}
+
+/* feature extractor — must match train.py exactly (65 numbers) */
+const CF = { size: 96, canvas: null, ctx: null };
+function corpusFeatures(img) {
+  if (!CF.canvas) { CF.canvas = document.createElement("canvas"); CF.canvas.width = CF.size; CF.canvas.height = CF.size; CF.ctx = CF.canvas.getContext("2d", { willReadFrequently: true }); }
+  const ctx = CF.ctx;
+  ctx.clearRect(0, 0, CF.size, CF.size);
+  ctx.drawImage(img, 0, 0, CF.size, CF.size);
+  const d = ctx.getImageData(0, 0, CF.size, CF.size).data;
+  const N = CF.size * CF.size;
+  let mr = 0, mg = 0, mb = 0, sr = 0, sg = 0, sb = 0, satSum = 0, sat2 = 0, valSum = 0, val2 = 0, gSum = 0, g2 = 0;
+  const hueH = new Array(12).fill(0), valH = new Array(8).fill(0), rgbH = new Array(27).fill(0);
+  const gray = new Float32Array(N);
+  let satFrac = 0, darkFrac = 0, rgS = 0, ybS = 0, rgS2 = 0, ybS2 = 0;
+  for (let p = 0, i = 0; i < N; i++, p += 4) {
+    const r = d[p] / 255, g = d[p + 1] / 255, b = d[p + 2] / 255;
+    mr += r; mg += g; mb += b; sr += r * r; sg += g * g; sb += b * b;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn;
+    const sat = mx > 0 ? dl / Math.max(mx, 1e-6) : 0;
+    satSum += sat; sat2 += sat * sat;
+    valSum += mx; val2 += mx * mx;
+    let hue = 0;
+    if (dl > 1e-6) {
+      if (mx === r) hue = (((g - b) / dl) % 6 + 6) % 6;
+      else if (mx === g) hue = (b - r) / dl + 2;
+      else hue = (r - g) / dl + 4;
+    }
+    hue = ((hue / 6) % 1 + 1) % 1;
+    hueH[Math.min(11, Math.floor(hue * 12))] += sat;
+    valH[Math.min(7, Math.floor(mx * 8))] += 1;
+    const q = (v) => Math.max(0, Math.min(2, Math.floor(v * 3)));
+    rgbH[q(r) * 9 + q(g) * 3 + q(b)] += 1;
+    const gr = 0.299 * r + 0.587 * g + 0.114 * b;
+    gray[i] = gr; gSum += gr; g2 += gr * gr;
+    if (sat > 0.5) satFrac++;
+    if (mx < 0.2) darkFrac++;
+    const rg = r - g, yb = 0.5 * (r + g) - b;
+    rgS += rg; ybS += yb; rgS2 += rg * rg; ybS2 += yb * yb;
+  }
+  const mean = (s) => s / N;
+  const std = (s2, m) => Math.sqrt(Math.max(0, s2 / N - m * m));
+  let gx = 0, gy = 0;
+  for (let yy = 0; yy < CF.size; yy++) for (let xx = 0; xx < CF.size; xx++) {
+    const i = yy * CF.size + xx;
+    if (xx < CF.size - 1) gx += Math.abs(gray[i + 1] - gray[i]);
+    if (yy < CF.size - 1) gy += Math.abs(gray[i + CF.size] - gray[i]);
+  }
+  gx /= (CF.size * (CF.size - 1)); gy /= (CF.size * (CF.size - 1));
+  const gm = mean(gSum);
+  const rgM = mean(rgS), ybM = mean(ybS);
+  const colour = Math.sqrt(std(rgS2, rgM) ** 2 + std(ybS2, ybM) ** 2) + 0.3 * Math.sqrt(rgM ** 2 + ybM ** 2);
+  const mrM = mean(mr), mgM = mean(mg), mbM = mean(mb);
+  const satM = mean(satSum), valM = mean(valSum);
+  const f = [
+    mrM, mgM, mbM, std(sr, mrM), std(sg, mgM), std(sb, mbM),
+    satM, std(sat2, satM), valM, std(val2, valM), gm, std(g2, gm)
+  ];
+  hueH.forEach((v) => f.push(v / N));
+  valH.forEach((v) => f.push(v / N));
+  f.push(gx, gy, Math.sqrt(gx * gy), satFrac / N, darkFrac / N, colour);
+  rgbH.forEach((v) => f.push(v / N));
+  return f;
+}
+
+function classifyFeatures(f) {
+  const M = CP.model;
+  if (!M || !M.weights) return null;
+  const z = f.map((v, i) => (v - M.featureMean[i]) / (M.featureStd[i] || 1e-6));
+  const scores = M.classes.map((c, k) => {
+    let s = M.bias[k];
+    for (let i = 0; i < z.length; i++) s += z[i] * M.weights[i][k];
+    return s;
+  });
+  const mx = Math.max.apply(null, scores);
+  const ex = scores.map((s) => Math.exp(s - mx));
+  const sum = ex.reduce((a, b) => a + b, 0);
+  let best = 0;
+  scores.forEach((s, i) => { if (s > scores[best]) best = i; });
+  return { topic: M.classes[best], confidence: ex[best] / sum, all: M.classes.map((c, i) => [c, ex[i] / sum]) };
+}
+
+const PRESET = {
+  "Cairo street": { dead: false, hook: true, captions: true },
+  "street market": { dead: false, hook: true, captions: true },
+  "portrait": { dead: true, hook: true, captions: true },
+  "coffee shop": { dead: true, hook: false, captions: false },
+  "cat": { dead: true, hook: false, captions: false },
+  "kitchen": { dead: true, hook: true, captions: true }
+};
+
+function frameImage() {
+  return new Promise((res) => {
+    if (S.video) {
+      const v = S.video;
+      const t = Math.min(Math.max(0.1, pvElapsed ? pvElapsed() : 0), Math.max(0.1, (v.duration || 1) - 0.1));
+      const was = v.currentTime;
+      const done = () => {
+        const c = document.createElement("canvas");
+        c.width = 320; c.height = 180;
+        c.getContext("2d").drawImage(v, 0, 0, 320, 180);
+        v.removeEventListener("seeked", done);
+        v.currentTime = was;
+        res(c);
+      };
+      v.addEventListener("seeked", done);
+      try { v.currentTime = t; } catch (e) { res(null); }
+      setTimeout(() => res(v.videoWidth ? null : null), 4000);
+      return;
+    }
+    if (CP.pick) {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      im.onload = () => res(im);
+      im.onerror = () => res(null);
+      im.src = "./corpus/" + CP.pick.file;
+      return;
+    }
+    res(null);
+  });
+}
+
+async function suggestForScene() {
+  const out = $("#suggestOut");
+  if (!CP.model) { out.innerHTML = '<div class="tiny">موديل التدريب مش متحمّل.</div>'; return; }
+  out.innerHTML = '<div class="tiny">بيحسب…</div>';
+  const img = await frameImage();
+  if (!img) { out.innerHTML = '<div class="tiny">حمّل فيديو أو اختار صورة من الكوربس الأول.</div>'; return; }
+  const r = classifyFeatures(corpusFeatures(img));
+  if (!r) { out.innerHTML = '<div class="tiny">تعذّر التصنيف.</div>'; return; }
+  const pal = (CP.model.palettes || {})[r.topic] || {};
+  const pct = Math.round(r.confidence * 100);
+  const top = r.all.sort((a, b) => b[1] - a[1]).slice(0, 3);
+  out.innerHTML =
+    '<div class="scene"><div class="top"><span class="name">أقرب موضوع: ' + escapeHtml(r.topic) + '</span>' +
+    '<span class="pill">' + pct + '% ثقة</span></div>' +
+    '<div class="meta">' + top.map((t) => escapeHtml(t[0]) + " " + Math.round(t[1] * 100) + "%").join(" · ") + '</div>' +
+    '<div class="meta">لوك الكوربس للموضوع ده: سطوع ' + (pal.val != null ? Math.round(pal.val * 100) + "%" : "—") +
+    ' · تشبّع ' + (pal.sat != null ? Math.round(pal.sat * 100) + "%" : "—") + '</div>' +
+    '<button class="small" id="applyPreset" style="margin-top:8px">طبّق إعدادات الخطة المقترحة</button></div>';
+  const btn = $("#applyPreset");
+  if (btn) btn.addEventListener("click", () => {
+    const p = PRESET[r.topic] || {};
+    Object.keys(p).forEach((k) => { if (OPTS[k]) OPTS[k].on = p[k]; });
+    if (typeof buildPlanToggles === "function" && $("#planToggles")) buildPlanToggles();
+    btn.textContent = "اتطبّقت على الخطة";
+  });
+}
+
+if ($("#corpusCard")) {
+  loadCorpus();
+  $("#suggestBtn").addEventListener("click", suggestForScene);
+}
