@@ -1635,32 +1635,35 @@ const PRESET = {
 
 function frameImage() {
   return new Promise((res) => {
+    let settled = false;
+    const done = (v) => { if (!settled) { settled = true; res(v); } };
     if (S.video) {
       const v = S.video;
-      const t = Math.min(Math.max(0.1, pvElapsed ? pvElapsed() : 0), Math.max(0.1, (v.duration || 1) - 0.1));
-      const was = v.currentTime;
-      const done = () => {
-        const c = document.createElement("canvas");
-        c.width = 320; c.height = 180;
-        c.getContext("2d").drawImage(v, 0, 0, 320, 180);
-        v.removeEventListener("seeked", done);
-        v.currentTime = was;
-        res(c);
+      const t = Math.min(Math.max(0.1, typeof pvElapsed === "function" ? pvElapsed() : 0), Math.max(0.1, (v.duration || 1) - 0.1));
+      const draw = () => {
+        try {
+          const c = document.createElement("canvas");
+          c.width = 320; c.height = 180;
+          c.getContext("2d").drawImage(v, 0, 0, 320, 180);
+          done(c);
+        } catch (e) { done(null); }
       };
-      v.addEventListener("seeked", done);
-      try { v.currentTime = t; } catch (e) { res(null); }
-      setTimeout(() => res(v.videoWidth ? null : null), 4000);
+      v.addEventListener("seeked", function once() { v.removeEventListener("seeked", once); draw(); });
+      try { v.currentTime = t; } catch (e) { draw(); }
+      setTimeout(() => done(null), 4000);
       return;
     }
     if (CP.pick) {
       const im = new Image();
       im.crossOrigin = "anonymous";
-      im.onload = () => res(im);
-      im.onerror = () => res(null);
+      im.onload = () => done(im);
+      im.onerror = () => done(null);
       im.src = "./corpus/" + CP.pick.file;
+      if (im.complete && im.naturalWidth) done(im);
+      setTimeout(() => done(im.naturalWidth ? im : null), 5000);
       return;
     }
-    res(null);
+    done(null);
   });
 }
 
