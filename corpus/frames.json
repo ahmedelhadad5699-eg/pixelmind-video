@@ -1,6 +1,6 @@
 {
- "updatedAt": "2026-12-31T05:25:23.258Z",
- "watchedSeconds": 331,
+ "updatedAt": "2027-01-01T09:07:11.465Z",
+ "watchedSeconds": 335,
  "videos": [
   {
    "id": "commonsv-149578133",
@@ -111,25 +111,20 @@
    "topic": "cat",
    "seconds": 50,
    "frames": 50
+  },
+  {
+   "id": "commonsv-24439300",
+   "title": "Market Street and the Bay Lights.webm",
+   "page": "https://commons.wikimedia.org/wiki/File%3AMarket%20Street%20and%20the%20Bay%20Lights.webm",
+   "license": "CC BY-SA 3.0",
+   "author": "Victorgrigas",
+   "topic": "street market",
+   "seconds": 4,
+   "frames": 4
   }
  ],
- "frames": 332,
+ "frames": 336,
  "sample": [
-  {
-   "t": 0,
-   "luma": 0,
-   "sharpness": 0
-  },
-  {
-   "t": 1,
-   "luma": 138,
-   "sharpness": 5.5
-  },
-  {
-   "t": 2,
-   "luma": 196,
-   "sharpness": 15.1
-  },
   {
    "t": 0,
    "luma": 85,
@@ -174,7 +169,22 @@
    "t": 2,
    "luma": 114,
    "sharpness": 21.9
+  },
+  {
+   "t": 0,
+   "luma": 60,
+   "sharpness": 9.3
+  },
+  {
+   "t": 1,
+   "luma": 60,
+   "sharpness": 9.2
+  },
+  {
+   "t": 2,
+   "luma": 61,
+   "sharpness": 9.2
   }
  ],
- "lastRunSeconds": 65
+ "lastRunSeconds": 18
 }
